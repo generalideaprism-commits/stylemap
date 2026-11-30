@@ -580,13 +580,18 @@ for code, s in styles.items():
 
 subs = set()
 for g, members in groups.items():
-    prim = next((m for m in members if m != g), None)
+    # 과거품번이 여럿이면(러닝아이템 탭에 같은 신품번 행이 둘 — GF8LPT502 ← WBD3L11502·WBD3L11503, 사용자 2026-11-30)
+    # 카드는 리스트에 먼저 나온 구품번으로 두고, 나머지 구품번의 컬러·판매·주간·금액도 같은 카드에 합친다
+    olds = [m for m in pair.get(g, []) if m in members and m != g] + [m for m in members if m != g and m not in pair.get(g, [])]
+    prim = olds[0] if olds else None
     if not prim or g not in members:
         continue
     p, sub = styles[prim], styles[g]
+    extra_olds = [styles[m] for m in olds[1:]]
+    p['oldCodes'] = olds
     # 칼라별 값 합산
     merged = {}
-    for c in p['colors'] + sub['colors']:
+    for c in p['colors'] + sub['colors'] + [c for e in extra_olds for c in e['colors']]:
         m = merged.setdefault(c['color'], {'color': c['color'], 'cname': c['cname'],
                                            'plan': 0, 'qtyIn': 0, 'w1': 0, 'w2': 0, 'total': 0, 'aug': 0})
         for f in ('plan', 'qtyIn', 'w1', 'w2', 'total', 'aug'):
@@ -599,17 +604,23 @@ for g, members in groups.items():
     p['ttl'] = calc_ttl(p['colors'])
     p['altStyle'] = g
     for f in ('tagAmt', 'saleAmt'):
-        p[f] = (p[f] or 0) + (sub[f] or 0) if (p[f] or sub[f]) else None
+        _vals = [x[f] for x in [p, sub] + extra_olds if x.get(f)]
+        p[f] = sum(_vals) if _vals else None
+    if extra_olds:                       # 구품번 8/1~ 판매(augSales)도 과거품번 전부 합산
+        p['augSales'] = (p.get('augSales') or 0) + sum((e.get('augSales') or 0) for e in extra_olds)
     p['discount'] = (1 - p['saleAmt'] / p['tagAmt']) if p['tagAmt'] and p['saleAmt'] is not None else None
     p['arrived'] = '입고' if p['ttl']['qtyIn'] > 0 else '미입고'
     for key, fld in (('_in', 'inDate'), ('_out', 'outDate')):
-        if sub.get(key) and (p.get(key) is None or sub[key] < p[key]):
-            p[key], p[fld] = sub[key], sub[fld]
-    for c in sub['imgCodes']:
+        for x in [sub] + extra_olds:
+            if x.get(key) and (p.get(key) is None or x[key] < p[key]):
+                p[key], p[fld] = x[key], x[fld]
+    for c in sub['imgCodes'] + [x for e in extra_olds for x in [e['style']] + e['imgCodes']]:
         if c not in p['imgCodes']:
             p['imgCodes'].append(c)
     p['sub'] = sub                       # 클릭 시 보여줄 CU 품번 단독 카드
     subs.add(g)
+    for e in extra_olds:
+        subs.add(e['style'])             # 추가 과거품번은 따로 카드를 만들지 않는다
 
 for s in styles.values():
     # 첫 입고 연도 — 러닝 카드에서 작년 날짜('25 5/26)임을 밝히는 데 쓴다
@@ -718,8 +729,14 @@ for s in data:
     ttF = sub.get('ttlFull') or tt                  # 현재고(보유) 개념이라 리오더입고까지 포함한 전체값을 쓴다
     new_in = ttF['qtyIn'] or 0
     codes = [s['style']] + s['imgCodes']
-    base_code = next((c for c in codes if c in point_stock), None)
-    base = point_stock.get(base_code, 0)
+    # 이월재고 구품번 = 통합된 과거품번 전부(oldCodes) 중 시점재고에 있는 것 — 없으면 종전처럼 코드 후보 중 첫 번째 (2026-11-30)
+    base_codes = [c for c in (s.get('oldCodes') or []) if c in point_stock] or [c for c in codes if c in point_stock][:1]
+    base_code = base_codes[0] if base_codes else None
+    base = sum(point_stock.get(c, 0) for c in base_codes)
+    base_col = {}                                   # 컬러별 7/31 시점재고(과거품번 합산)
+    for (_bc, _col), _v in point_stock_color.items():
+        if _bc in base_codes:
+            base_col[_col] = base_col.get(_col, 0) + _v
     stock = base + new_in
     # 현재고 기준 판매: 구품번의 8/1 이후 판매 + 신규품번 누계판매
     run_sales = ((s.get('augSales') or 0) if s.get('sub') else 0) + (tt['total'] or 0)
@@ -738,7 +755,7 @@ for s in data:
     prows = []
     for sc in sub['colors']:
         mc = next((c for c in merged_colors if c['color'] == sc['color']), None) or sc
-        base_c = point_stock_color.get((base_code, sc['color']), 0) if base_code else 0
+        base_c = base_col.get(sc['color'], 0)
         in_c = sc.get('qtyInFull', sc['qtyIn']) or 0
         stock_c = base_c + in_c
         tot = mc.get('aug') or 0
@@ -753,8 +770,8 @@ for s in data:
                       'nW1': sc.get('w1'), 'nW2': sc.get('w2')})
     # 26FW 미진행 컬러(구품번에서만 진행, 시점재고만 있음): 기획 = 입고 = 시점재고, 판매는 구품번 8/1 이후
     new_cols = {sc['color'] for sc in sub['colors']}
-    for (bc, col), base_c in sorted(point_stock_color.items()):
-        if bc != base_code or col in new_cols or not base_c:
+    for col, base_c in sorted(base_col.items()):
+        if col in new_cols or not base_c:
             continue
         mc = next((c for c in merged_colors if c['color'] == col), None) or {}
         tot = mc.get('aug') or 0
@@ -764,17 +781,18 @@ for s in data:
                       'total': tot, 'rate': (tot / base_c * 100) if base_c else None,
                       'base': base_c, 'baseSold': tot, 'nPlan': 0, 'nIn': 0, 'nTot': 0, 'nW1': 0, 'nW2': 0})
     stat['plan'] = base + (ttF['plan'] or 0)         # 컬러 표 TTL 기획 = 기초재고 + 추가 기획량(리오더 포함)
-    stat['colorBase'] = bool(base_code) and any(k[0] == base_code for k in point_stock_color)
+    stat['colorBase'] = bool(base_col)
+    stat['baseCodes'] = base_codes                   # 이월재고로 합친 구품번(팝업 안내용)
     s['popup'] = {'stat': stat, 'colors': prows}
     # 차수 분해용 이월재고(구품번 7/31 시점재고) — 컬러별 시점재고와 구품번 8/1~ 판매(구 = 합산 aug − 신규 aug)
     _bl = []
     for sc in sub['colors']:
         mc = next((x for x in merged_colors if x['color'] == sc['color']), None) or sc
         _bl.append({'color': sc['color'], 'cname': sc['cname'],
-                    'recv': int(point_stock_color.get((base_code, sc['color']), 0) if base_code else 0),
+                    'recv': int(base_col.get(sc['color'], 0)),
                     'sold': int(max(0, (mc.get('aug') or 0) - (sc.get('aug') or 0)) if s.get('sub') else 0)})
-    for (bc, col), base_c in sorted(point_stock_color.items()):
-        if bc != base_code or col in new_cols or not base_c:
+    for col, base_c in sorted(base_col.items()):
+        if col in new_cols or not base_c:
             continue
         mc = next((x for x in merged_colors if x['color'] == col), None) or {}
         _bl.append({'color': col, 'cname': mc.get('cname', ''), 'recv': int(base_c), 'sold': int(mc.get('aug') or 0), 'old': True})

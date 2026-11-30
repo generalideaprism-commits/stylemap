@@ -154,6 +154,12 @@ def load(verbose=True, season='FW'):
     except ValueError: raise SystemExit("%s 탭 2행에서 '26FW' / '26FW - 과거품번' 머리글을 찾지 못했습니다: %s" % (nm_r, hdr))
     i_tc, i_tt = (hdr.index('품번'), hdr.index('테마')) if '품번' in hdr and '테마' in hdr else (None, None)
     pairs = [(_t(r[i_old]), _t(r[i_new])) for r in run[2:] if _t(r[i_old]) and _t(r[i_new])]
+    _extra = os.environ.get('STYLEMAP_RUN_PAIRS_EXTRA')   # 테스트용 "신품번:구품번,…" — 러닝아이템 탭에 행을 넣기 전에 빌드를 돌려 볼 때만. 평소엔 비워 둔다
+    if _extra:
+        for _tok in _extra.split(','):
+            if ':' in _tok:
+                _n, _o = [x.strip().upper() for x in _tok.split(':', 1)]
+                if (_o, _n) not in pairs: pairs.append((_o, _n)); info.append('러닝 짝 임시 추가(env): %s ← %s' % (_n, _o))
     if season == 'SS':                                   # 26SS 러닝 = 26SS 열의 구품번 그대로(신품번 없음) → 자기 자신과 짝
         if '26SS' not in hdr: raise SystemExit("%s 탭 2행에 '26SS' 머리글이 없습니다" % nm_r)
         j = hdr.index('26SS')

@@ -1029,17 +1029,19 @@ function rePopupCard(s, extra=''){
   const baseLot = isRun && s.lots ? (lotsOf(s) || []).find(l=>l.kind==='base') : null;
   const bOf = col => { if(!isRun) return {recv:0, sold:0};
     const pb = (s.popup.colors||[]).find(k=>k.color===col);
-    if(pb && pb.base != null) return {recv: +pb.base||0, sold: +pb.baseSold||0};
+    if(pb && pb.base != null) return {recv: +pb.base||0, sold: +pb.baseSold||0,
+      w1: Math.max(0, (+pb.w1||0) - (+pb.nW1||0)), w2: Math.max(0, (+pb.w2||0) - (+pb.nW2||0))};   // 이월(구품번) 전주·2주전 = 팝업 컬러 표(구+신 합산) − 신품번 (사용자 2026-11-30)
     if(baseLot){ const x = (baseLot.colors||[]).find(k=>k.c===col); return {recv: x ? (+x.recv||0) : 0, sold: x ? (+x.sold||0) : 0}; }
     const pc = (s.popup.colors||[]).find(k=>k.color===col); const rc = re.colors.find(k=>k.color===col);
     return {recv: pc ? Math.max(0, (+pc.qtyIn||0) - (+(rc&&rc.qtyIn)||0)) : 0, sold: pc ? Math.max(0, (+pc.total||0) - (+(rc&&rc.total)||0)) : 0}; };
   const bTtl = isRun ? (baseLot ? {recv:+baseLot.recv||0, sold:+baseLot.sold||0} : {recv:+s.popup.stat.base||0, sold:Math.max(0, (+s.popup.stat.sales||0) - (+s.popup.stat.newSales||0))}) : {recv:0, sold:0};
+  if(isRun){ bTtl.w1 = Math.max(0, (+(s.ttl&&s.ttl.w1)||0) - (+st.w1||0)); bTtl.w2 = Math.max(0, (+(s.ttl&&s.ttl.w2)||0) - (+st.w2||0)); }   // TTL 이월 전주·2주전 = 카드 본값(구+신) − 신품번
   const hasBase = isRun && bTtl.recv > 0;
   // 수치 정의 — 이월재고가 있으면(hasBase) 입고·누계·잔여에 이월분을 더하고 판매율 = 누계 ÷ (기획+이월) (사용자 2026-11-25)
   //            이월재고가 없으면 종전대로: 러닝 = 신규 판매 ÷ 신규 입고, 메인 = 누계 ÷ 기획(총/최초 토글)
   const num = (c, b) => {
     const plan = +c.plan||0, planAll = plan + b.recv, qin = (+c.qtyIn||0) + b.recv, tot = (+c.total||0) + b.sold;
-    const w1 = +c.w1||0, w2 = +c.w2||0;
+    const w1 = (+c.w1||0) + (hasBase ? (+b.w1||0) : 0), w2 = (+c.w2||0) + (hasBase ? (+b.w2||0) : 0);   // 이월재고가 있으면 전주·2주전도 누계처럼 이월분 포함 (사용자 2026-11-30)
     const den = hasBase ? planAll : isRun ? (+c.qtyIn||0) : RE_FIRST ? (+c.plan0||0) : plan;
     const sold = hasBase ? tot : (+c.total||0);
     return {plan, planAll, qin, tot: sold, rem: (hasBase ? qin : (+c.qtyIn||0)) - sold, w1, w2, rate: den ? sold / den * 100 : null};
@@ -1055,7 +1057,10 @@ function rePopupCard(s, extra=''){
       <td>${n0(N.w1)}</td><td>${n0(N.w2)}</td>
       <td>${n0(N.tot)}</td><td class="rem">${n0(N.rem)}</td><td>${pct(N.rate)}</td>
     </tr>`;
-  const rows = re.colors.map(c=>row(c, bOf(c.color), num(c, bOf(c.color)), false)).join('') + row(st, bTtl, T, true);
+  // 26FW 미진행 컬러(구품번에서만 진행, 이월재고만) — 리오더 자료(re.colors)에는 신품번 컬러만 있어 팝업 컬러 표에서 빠지던 것 (사용자 2026-11-30, WBD3L11502 BL·NA)
+  const oldRows = isRun ? (s.popup.colors||[]).filter(c=>c.old && !re.colors.some(k=>k.color===c.color))
+    .map(c=>({color:c.color, cname:c.cname, old:true, plan0:0, planRe:0, plan:0, qtyIn:0, total:0, w1:0, w2:0})) : [];
+  const rows = re.colors.concat(oldRows).map(c=>row(c, bOf(c.color), num(c, bOf(c.color)), false)).join('') + row(st, bTtl, T, true);
   const label = hasBase ? '기획+이월재고 기준' : isRun ? '신규 입고량 기준' : RE_FIRST ? '최초 기획량 기준' : '총 기획량(최초+리오더) 기준';
   const foldBtn = `<button class="foldbtn" type="button" title="${RE_FOLD ? '이월재고·신규·리오더 열 펼치기' : '이월재고·신규·리오더 열 접기'}">${RE_FOLD ? '▸ 구성' : '▾ 구성'}</button>`;
   return `<div class="card ${s.lots?'lotcard':'recard'}"${s.lots||isRun?'':' title="클릭하면 판매율 기준이 바뀝니다"'}>
@@ -1082,13 +1087,13 @@ function rePopupCard(s, extra=''){
     <table class="retab">
       <thead><tr><th class="c">컬러</th>${isRun ? `<th class="${dtc}" title="구품번 7/31 시점재고">이월재고</th>` : ''}<th class="${dtc}">${isRun ? '신규' : '최초'}</th><th class="${dtc}">리오더</th>
                  <th${!hasBase && !RE_FIRST ? ' class="on"' : ''}>기획</th><th${hasBase?' title="신규 입고 (이월재고 제외)"':''}>입고</th>${isRun ? `<th${hasBase?' class="on"':''} title="기획(신규+리오더) + 이월재고">기획+이월</th>` : ''}
-                 <th>전주</th><th>2주전</th><th>누계${hasBase?'<small>이월 포함</small>':''}</th><th title="${hasBase ? '입고 + 이월재고 − 누계' : '입고 − 누계'}">잔여${hasBase?'<small>이월 포함</small>':''}</th><th>판매율</th></tr></thead>
+                 <th>전주${hasBase?'<small>이월 포함</small>':''}</th><th>2주전${hasBase?'<small>이월 포함</small>':''}</th><th>누계${hasBase?'<small>이월 포함</small>':''}</th><th title="${hasBase ? '입고 + 이월재고 − 누계' : '입고 − 누계'}">잔여${hasBase?'<small>이월 포함</small>':''}</th><th>판매율</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <div class="pnote">${isRun ? '이월재고 = 구품번 7/31 시점재고(컬러별) · 신규 = 신품번 최초 기획량 · 기획+이월 = 기획(신규+리오더) + 이월재고 · ' : ''}기획 = ${isRun ? '신규' : '최초'} 기획량${hasRe ? ' + 리오더 기획량 (주간판매-26FW 리오더기획)' : ' (리오더 없음)'}${
+    <div class="pnote">${isRun ? `이월재고 = 구품번${(s.popup.stat.baseCodes||[]).length > 1 ? ' ' + s.popup.stat.baseCodes.map(esc).join(' + ') + ' 합산' : ''} 7/31 시점재고(컬러별) · 신규 = 신품번 최초 기획량 · 기획+이월 = 기획(신규+리오더) + 이월재고 · ` : ''}기획 = ${isRun ? '신규' : '최초'} 기획량${hasRe ? ' + 리오더 기획량 (주간판매-26FW 리오더기획)' : ' (리오더 없음)'}${
       hasBase ? ' · <b>이월재고가 있어 누계는 이월분(구품번 8/1~ 판매)을 더한 값</b>, 입고는 신규 입고만, 잔여 = 입고 + 이월재고 − 누계, 판매율 = 누계 ÷ (기획+이월)' : ' · 판매율 = ' + (isRun ? '신규 판매 ÷ 신규 입고' : '누계 ÷ ' + (RE_FIRST?'최초 기획량':'총 기획량')) + (isRun ? '' : s.lots ? ' · 판매율 기준은 위 버튼으로 바꿉니다' : ` · 카드를 클릭하면 ${RE_FIRST?'총 기획량':'최초 기획량'} 기준으로 바뀜`)
-    } · 2주전·전주는 신품번 판매${hasRe ? ` · 리오더 입고 ${n0(st.inRe)}장` : ''}${
-      isRun && re.colors.some(c=>c.old) ? ' · <span class="oldc">회색 컬러</span>는 26FW 미진행(이월재고만)' : ''}</div>
+    } · 2주전·전주는 ${hasBase ? '이월(구품번)+신품번 판매 — 나눈 값은 이월재고·신규 탭에' : '신품번 판매'}${hasRe ? ` · 리오더 입고 ${n0(st.inRe)}장` : ''}${
+      isRun && (re.colors.some(c=>c.old) || oldRows.length) ? ' · <span class="oldc">회색 컬러</span>는 26FW 미진행(이월재고만)' : ''}</div>
   </div>`;
 }
 listEl.addEventListener('click', e=>{
@@ -1098,7 +1103,7 @@ listEl.addEventListener('click', e=>{
   const s = view.find(x=>x.style===el.dataset.style);
   if(!s || !(s.popup || s.re || s.lots)) return;
   const nre = (s.reN||[]).length;
-  document.getElementById('mtitle').textContent = s.altStyle ? `${s.style} + ${s.altStyle}` : (s.re ? `${s.style} · 리오더 합산` : s.style);
+  document.getElementById('mtitle').textContent = s.altStyle ? `${(s.oldCodes && s.oldCodes.length > 1 ? s.oldCodes : [s.style]).join(' + ')} + ${s.altStyle}` : (s.re ? `${s.style} · 리오더 합산` : s.style);
   document.getElementById('msub').textContent = s.lots ? `차수별 입고·판매${nre?` · 리오더 ${nre}회`:''}${s.re?' · 최초+리오더 기획':' · 시점재고 + 신규품번'}` : (s.re ? '최초 기획 + 리오더 기획 · 총 기획량 기준' : '시점재고 + 신규품번');
   RE_FIRST = false; modal.dataset.style = s.style; POP = {style:s.style, sel:'all'};
   renderPop();
@@ -1238,11 +1243,19 @@ function lotDetail(s, l){
     : l.kind==='first' ? `${l.rd?`입고 ${esc(l.rd)} · `:''}${l.state}${l.pend?` · 입고 예정 ${qty(l.pend)}장${l.pendDate?`(${esc(l.pendDate)})`:''}`:''}`
     : `투입 ${esc(l.inv||'-')} · ${l.state==='예정' ? `납기 ${esc(l.due||'-')} 입고 예정 — 판매·판매율은 입고 후부터` : `입고 ${esc(l.rd||'-')} · ${l.state}${l.pend?` · 예정 ${qty(l.pend)}장`:''}`}`;
   const cols = (l.colors||[]).filter(c=>c.ord || c.recv || c.sold);
-  const sum = cols.reduce((x,c)=>({ord:x.ord+c.ord, recv:x.recv+c.recv, sold:x.sold+c.sold}), {ord:0, recv:0, sold:0});
+  /* 전주·2주전 (사용자 2026-11-30): 이월재고 탭 = 구품번 주간 판매(팝업 컬러 표 합산 − 신품번), 신규 탭 = 신품번 주간 판매(초도·리오더 차수별 주간 기록은 없어 신품번 전체).
+     러닝 카드(팝업 컬러 표에 nW1 이 실린 빌드)에서만 보인다. */
+  const pcs = (s.popup && s.popup.colors) || [];
+  const hasWk = !!(s.popup && pcs.some(c=>c.nW1 != null)) && (isB || l.kind==='first');
+  const wkOf = c => { const pb = pcs.find(k=>k.color===c.c); if(!pb) return {w1:0, w2:0};
+    return isB ? {w1: Math.max(0, (+pb.w1||0) - (+pb.nW1||0)), w2: Math.max(0, (+pb.w2||0) - (+pb.nW2||0))} : {w1: +pb.nW1||0, w2: +pb.nW2||0}; };
+  const sum = cols.reduce((x,c)=>{ const w = hasWk ? wkOf(c) : {w1:0, w2:0}; return {ord:x.ord+c.ord, recv:x.recv+c.recv, sold:x.sold+c.sold, w1:x.w1+w.w1, w2:x.w2+w.w2}; }, {ord:0, recv:0, sold:0, w1:0, w2:0});
+  const wkTh = hasWk ? `<th>전주${isB?'<small>구품번</small>':'<small>신품번</small>'}</th><th>2주전${isB?'<small>구품번</small>':'<small>신품번</small>'}</th>` : '';
+  const wkTd = c => { if(!hasWk) return ''; const w = wkOf(c); return `<td>${qty(w.w1)}</td><td>${qty(w.w2)}</td>`; };
   const rows = cols.map(c=>{
     const r = c.recv>0 ? c.sold/c.recv*100 : null;
     return `<tr${c.old?' class="oldc"':''}><td class="c cl">${esc(c.c)}<small>${esc(c.cn)}</small></td>
-      ${isB ? '' : `<td>${qty(c.ord)}</td>`}<td>${qty(c.recv)}</td><td>${c.recv===0 && l.state==='예정' ? '<span class="dim">-</span>' : qty(c.sold)}</td>
+      ${isB ? '' : `<td>${qty(c.ord)}</td>`}<td>${qty(c.recv)}</td><td>${c.recv===0 && l.state==='예정' ? '<span class="dim">-</span>' : qty(c.sold)}</td>${wkTd(c)}
       <td>${c.recv===0 && l.state==='예정' ? '<span class="dim">-</span>' : qty(c.recv - c.sold)}</td><td>${r==null?'<span class="dim">-</span>':r.toFixed(1)+'%'}</td></tr>`;
   }).join('');
   const pr = sum.recv>0 ? sum.sold/sum.recv*100 : null;
@@ -1251,8 +1264,8 @@ function lotDetail(s, l){
     <div class="stats${tiles.length===5?' s5':''}">${tiles.map(t=>`<div${t[2]?' class="hl"':''}><b>${t[1]}</b><span>${t[0]}</span></div>`).join('')}</div>
     <div class="prog"><div class="lb"><span>${l.label} 판매 진행률 (입고 기준)</span><b>${rate==null?'-':rate.toFixed(1)+'%'}</b></div><div class="bar"><i style="width:${bar}%"></i></div></div>
     <div class="lotinfo">${info}</div>${actLine}
-    ${cols.length ? `<table class="lt lc"><thead><tr><th class="l">컬러</th>${isB?'':'<th>지시</th>'}<th>입고</th><th>판매${a}</th><th>잔여${a}</th><th>판매율${a}</th></tr></thead><tbody>${rows}
-      <tr class="sum"><td class="l">TTL</td>${isB?'':`<td>${qty(sum.ord)}</td>`}<td>${qty(sum.recv)}</td><td>${l.state==='예정'&&!sum.recv?'-':qty(sum.sold)}</td><td>${l.state==='예정'&&!sum.recv?'-':qty(sum.recv-sum.sold)}</td><td>${pr==null?'-':pr.toFixed(1)+'%'}</td></tr></tbody></table>` : ''}
+    ${cols.length ? `<table class="lt lc"><thead><tr><th class="l">컬러</th>${isB?'':'<th>지시</th>'}<th>입고</th><th>판매${a}</th>${wkTh}<th>잔여${a}</th><th>판매율${a}</th></tr></thead><tbody>${rows}
+      <tr class="sum"><td class="l">TTL</td>${isB?'':`<td>${qty(sum.ord)}</td>`}<td>${qty(sum.recv)}</td><td>${l.state==='예정'&&!sum.recv?'-':qty(sum.sold)}</td>${hasWk ? `<td>${qty(sum.w1)}</td><td>${qty(sum.w2)}</td>` : ''}<td>${l.state==='예정'&&!sum.recv?'-':qty(sum.recv-sum.sold)}</td><td>${pr==null?'-':pr.toFixed(1)+'%'}</td></tr></tbody></table>` : ''}
     ${lotNote(s, l)}
   </div>`;
 }
