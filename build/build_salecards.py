@@ -889,10 +889,11 @@ if INTAKE_ROWS:
         print('[경고] 차수 합계가 카드와 달라 옛 팝업으로 둔 카드 %d장: %s' % (len(_lot_bad), ' | '.join(_lot_bad[:6])))
 
 # ---- 온라인/오프라인 판매 (build/chan.py, MD 2026-10-19) ----
-# 스타일맵에는 채널별 판매가 없어 허브 MARK 채널 자료(신상 판매 리뷰와 같은 팀 정의)를 쓴다. 기준일이 카드 마감일과 같을 때만 숫자가 맞는다.
+# 스타일맵에는 채널별 판매가 없어 구글 시트 MARK 탭(신상 판매 리뷰와 같은 팀 정의)을 직접 읽는다(2026-11-30, 전에는 허브 리뷰 중간 파일). 기준일이 카드 마감일과 같을 때만 숫자가 맞는다.
 import chan as CHANMOD
 if SEASON == 'SS': CHANMOD = None
 _ch_cards = {(s.get('altStyle') or s['style']): [c['color'] for c in s['colors']] for s in data}
+# 러닝은 신품번만 — 구품번(이월)을 더하려 했으나 MARK '누적' 이 출시 이후 전체(작년 판매 포함)라 8/1~ 몫만 뗄 수 없어 뺐다 (2026-11-30, WBE4L10522 온라인 누계 11,622 vs 카드 7,403)
 try:
     CH_BY, CH_AT, CH_SRC = CHANMOD.load(HERE, _hub_data, DATA_END, _ch_cards)
 except Exception as _e:
