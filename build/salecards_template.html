@@ -406,6 +406,7 @@
 <div id="wknote"></div>
 <div id="sumbar"></div>
 <div id="itembar"></div>
+<div id="nownote" style="display:none;margin:6px 16px 0;padding:7px 12px;border-radius:8px;font-size:12px;line-height:1.5"></div>
 <main id="list"></main>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><div class="box">
   <div class="mhead"><b id="mtitle"></b><span id="msub">시점재고 + 신규품번</span>
@@ -453,7 +454,8 @@ function trendBlock(s){
 
 function card(s){
   const t = s.ttl, codes = s.imgCodes || [s.style];
-  const rate = t.rate==null ? 0 : Math.max(0, Math.min(100, t.rate));
+  const lv = nowOf(s), rr = lv ? lv.rate : t.rate;
+  const rate = rr==null ? 0 : Math.max(0, Math.min(100, rr));
   const rows = s.colors.map(c=>`
     <tr${c.old?' class="oldc"':''}>
       <td class="c cl">${c.color||''}<small>${c.cname||''}</small></td>
@@ -486,9 +488,9 @@ function card(s){
     </div>
     <div class="stats">
       <div><b>${n0(t.plan)}</b><span>기획량</span></div>
-      <div><b>${n0(t.qtyIn)}</b><span>입고량</span></div>
-      <div><b>${n0(t.total)}</b><span>누계판매</span></div>
-      <div class="hl"><b>${pct(t.rate)}</b><span>판매율</span></div>
+      <div><b>${n0(lv ? lv.qin : t.qtyIn)}</b><span>입고량</span></div>
+      <div><b>${n0(lv ? lv.sold : t.total)}</b><span>누계판매</span></div>
+      <div class="hl"><b>${pct(rr)}</b><span>판매율</span></div>
     </div>
     ${s.allTime ? `<div class="stats all"><div class="cap">전 기간 누계 (${s.year ? "'"+String(s.year).slice(2)+' 출시' : '출시'} ~ 현재)</div>
       <div><b>${n0(s.allTime.plan)}</b><span>기획량</span></div>
@@ -496,9 +498,10 @@ function card(s){
       <div><b>${n0(s.allTime.sold)}</b><span>누계판매</span></div>
       <div><b>${s.allTime.qtyIn ? pct(s.allTime.sold/s.allTime.qtyIn*100) : '-'}</b><span>판매율</span></div>
     </div>` : ''}
+    ${lv ? `<div class="nowcap" style="margin:4px 0 2px;padding:0 2px;font-size:10px;font-size:clamp(8.5px,3cqw,10.5px);line-height:1.45;color:#0a7d44">● 위 입고·누계·판매율 = <b>실시간</b>(재고 시뮬과 같은 값) · 아래 표는 ${cardEndLab()} 마감 누계 ${n0(t.total)}장 · ${pct(t.rate)}</div>` : ''}
     ${chRow(s)}
     <div class="prog">
-      <div class="lb"><span>판매 진행률</span><b>${pct(t.rate)}</b></div>
+      <div class="lb"><span>판매 진행률</span><b>${pct(rr)}</b></div>
       <div class="bar"><i style="width:${rate}%"></i></div>
     </div>
     ${trendBlock(s)}
@@ -929,6 +932,7 @@ function more(){
 }
 
 function render(){
+  nowNote();
   const q = document.getElementById('q').value.trim().toUpperCase();
   const passes = (s, skip) =>
     KEYS.every(([k]) => k===skip || !sel[k] || (Array.isArray(s[k]) ? s[k].includes(sel[k]) : s[k]===sel[k])) &&
@@ -1571,6 +1575,63 @@ fetch(WEEKS_DIR + '/index.json', {cache:'no-store'}).then(r => r.ok ? r.json() :
     const m = location.hash.match(/wk=(\d{4})/);
     if(m && m[1] !== liveK && WEEKS.some(w => w.k === m[1])) setWeek(m[1]);
   }).catch(() => {});
+
+/* NOWV:실시간 맞춤 */
+/* 누계판매·판매율을 재고 시뮬(/pip-team/stock-sim)과 같은 값으로 — 같은 시트('26년')·같은 산식을 화면이 뜰 때 읽는다.
+   판매 = 입고(T) + 기타(Y) − 물류재고(Z) − 채널재고(AA). 카드는 주 1회 마감 값이라 주중에는 시뮬과 달랐다(2026-12-04 MD).
+   러닝 카드(이월재고·구+신 합산 기준)와 지난 주차 화면은 그대로 둔다. 못 읽으면 마감 값 그대로 + 안내. */
+let NOWV = null, NOWAT = '', NOWERR = '';
+const NOW_ON = SEASON_TAG === '26FW';
+const nowSkip = s => !!(s.runBasis || s.fullRun || s.popup || s.oldRun || s.altStyle);
+function nowOf(s){ return (NOWV && isLiveWeek() && !nowSkip(s)) ? (NOWV[s.style] || null) : null; }
+function cardEndLab(){ const d = new Date(CARDEND + 'T00:00:00'); return isNaN(d) ? '주간' : (d.getMonth()+1) + '/' + d.getDate(); }
+function nowNote(){
+  const el = document.getElementById('nownote'); if(!el) return;
+  if(!NOW_ON || !isLiveWeek() || (!NOWV && !NOWERR)){ el.style.display = 'none'; return; }
+  if(NOWV){
+    const n = DATA.filter(s => nowOf(s)).length, r = DATA.filter(nowSkip).length;
+    el.style.cssText += ';display:block;background:#ecfdf3;color:#0a5c33;border:1px solid #b7e4c7';
+    el.innerHTML = '● <b>입고량·누계판매·판매율은 실시간 값</b>입니다 — 재고 시뮬과 같은 값(입고 − 보유재고) · ' + NOWAT + ' 읽음 · 카드 ' + n + '장 적용'
+      + '<br>전주·2주전·주차별 추이·컬러 표·차수·온/오프·정렬·맨 위 요약은 ' + cardEndLab() + ' 마감 값 그대로' + (r ? ' · 러닝 카드 ' + r + '장은 기준이 달라 마감 값 그대로' : '');
+  } else {
+    el.style.cssText += ';display:block;background:#fff4e5;color:#8a4b00;border:1px solid #f3d19c';
+    el.innerHTML = '⚠ 실시간 값을 읽지 못해 <b>' + cardEndLab() + ' 마감 값</b>으로 표시 중입니다 — 재고 시뮬과 다를 수 있습니다 (' + NOWERR + ')';
+  }
+}
+function nowCSV(text){
+  const rows = []; let row = [], f = '', q = false;
+  for(let i = 0; i < text.length; i++){ const ch = text[i];
+    if(q){ if(ch !== '"') f += ch; else if(text[i+1] === '"'){ f += '"'; i++; } else q = false; }
+    else if(ch === '"') q = true;
+    else if(ch === ','){ row.push(f); f = ''; }
+    else if(ch === '\n'){ row.push(f); rows.push(row); row = []; f = ''; }
+    else if(ch !== '\r') f += ch; }
+  if(f !== '' || row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+function nowLoad(){
+  if(!NOW_ON) return;
+  const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+  fetch('https://docs.google.com/spreadsheets/d/1ts91Jp-_Ks9fik1SClCVhenu9darpNSJo7qJXNiiJjE/gviz/tq?tqx=out:csv&gid=793491094&headers=1&tq='
+        + encodeURIComponent('select `J`,sum(`T`),sum(`Y`),sum(`Z`),sum(`AA`) group by `J`') + '&_=' + Date.now())
+    .then(r => r.ok ? r.text() : Promise.reject('응답 ' + r.status))
+    .then(tx => {
+      const rows = nowCSV(tx), want = ['스타일', '입고', '기타', '물류재고', '채널재고'];
+      /* gviz 는 gid 가 틀려도 첫 시트를 조용히 돌려준다 — 머리글로 열을 확인한다 */
+      if(!rows.length || !want.every((w, k) => String(rows[0][k] || '').replace(/^sum\s*/, '').trim() === w)) return Promise.reject('시트 열이 바뀜');
+      const m = {};
+      rows.slice(1).forEach(r => { const c = (r[0] || '').trim(); if(!c) return;
+        const qin = num(r[1]) + num(r[2]), sold = qin - num(r[3]) - num(r[4]);
+        m[c] = {qin, sold, rate: qin ? sold / qin * 100 : null}; });
+      if(Object.keys(m).length < 100) return Promise.reject('줄 수 부족');
+      const d = new Date(), p2 = n => String(n).padStart(2, '0');
+      NOWV = m; NOWERR = ''; NOWAT = (d.getMonth()+1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+      render();
+    })
+    .catch(e => { NOWV = null; NOWERR = String(e && e.message || e); render(); });
+}
+nowLoad();
+setInterval(() => { if(!document.hidden) nowLoad(); }, 10 * 60 * 1000);   // 열어 둔 화면도 10분마다 다시 읽는다
 
 buildFilters();
 document.getElementById('q').addEventListener('input',render);
