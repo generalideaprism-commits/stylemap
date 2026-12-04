@@ -406,7 +406,7 @@
 <div id="wknote"></div>
 <div id="sumbar"></div>
 <div id="itembar"></div>
-<div id="nownote" style="display:none;margin:6px 16px 0;padding:7px 12px;border-radius:8px;font-size:12px;line-height:1.5"></div>
+<div id="nownote" style="display:none;margin:6px 16px 0;padding:7px 12px;border-radius:10px;font-size:14px;line-height:1.7"></div>
 <main id="list"></main>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><div class="box">
   <div class="mhead"><b id="mtitle"></b><span id="msub">시점재고 + 신규품번</span>
@@ -1591,11 +1591,13 @@ function nowNote(){
   if(NOWV){
     const n = DATA.filter(s => nowOf(s)).length, r = DATA.filter(nowSkip).length;
     el.style.cssText += ';display:block;background:#ecfdf3;color:#0a5c33;border:1px solid #b7e4c7';
-    el.innerHTML = '● <b>입고량·누계판매·판매율은 실시간 값</b>입니다 — 재고 시뮬과 같은 값(입고 − 보유재고) · ' + NOWAT + ' 읽음 · 카드 ' + n + '장 적용'
-      + '<br>전주·2주전·주차별 추이·컬러 표·차수·온/오프·정렬·맨 위 요약은 ' + cardEndLab() + ' 마감 값 그대로' + (r ? ' · 러닝 카드 ' + r + '장은 기준이 달라 마감 값 그대로' : '');
+    el.innerHTML = '<b style="font-size:16px">📌 숫자 기준이 두 가지입니다 — 서로 다를 수 있습니다</b>'
+      + '<br>① <b>카드 위 큰 숫자(입고량·누계판매·판매율) = 오늘 기준</b> · 재고 시뮬과 같은 값 <span style="font-weight:400;opacity:.8">(' + NOWAT + ' 읽음 · 카드 ' + n + '장)</span>'
+      + '<br>② <b>카드 아래 컬러 표·주차 추이·맨 위 합계·정렬 = ' + cardEndLab() + '(일) 마감 기준</b> → ①보다 적게 보일 수 있습니다'
+      + (r ? '<br>③ <b>러닝 카드 ' + r + '장 = ' + cardEndLab() + '(일) 마감 기준</b> → 재고 시뮬과 다를 수 있습니다' : '');
   } else {
     el.style.cssText += ';display:block;background:#fff4e5;color:#8a4b00;border:1px solid #f3d19c';
-    el.innerHTML = '⚠ 실시간 값을 읽지 못해 <b>' + cardEndLab() + ' 마감 값</b>으로 표시 중입니다 — 재고 시뮬과 다를 수 있습니다 (' + NOWERR + ')';
+    el.innerHTML = '<b style="font-size:16px">⚠ 지금은 모든 숫자가 ' + cardEndLab() + '(일) 마감 기준입니다 — 재고 시뮬(오늘 기준)과 다를 수 있습니다</b><br>오늘 값을 읽지 못했습니다 (' + NOWERR + ')';
   }
 }
 function nowCSV(text){
