@@ -1191,6 +1191,11 @@
    "file": "img_override/GF4UCP015.jpg",
    "kind": "제품컷(MDP 정리)",
    "note": "2026-11-03 NAS 제품컷 없음 → 현재 사진을 NAS 제품컷 프레이밍(540x720, 제품 높이 66%, 배경 #e9e9e9, 가장자리 페더)으로 정리. 원본 bbox [0, 0, 420, 508]"
+  },
+  "GF1LKC517": {
+   "file": "img_override/GF1LKC517.jpg",
+   "kind": "제품컷",
+   "note": "2026-12-09 사용자 제공 이미지(보트넥 가디건 나시 세트 아이보리 정면)로 교체 — 26SS 카드가 Supabase 링크(나시 단품컷)를 쓰고 있어 build/img_override 파일 사용"
   }
  }
 }
