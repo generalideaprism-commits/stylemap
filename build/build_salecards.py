@@ -603,6 +603,11 @@ for g, members in groups.items():
     p['colors'] = list(merged.values())
     p['ttl'] = calc_ttl(p['colors'])
     p['altStyle'] = g
+    # 시즌·연도는 신품번 것으로 (사용자 2026-12-14: 26FW 카드에 구품번 시즌(봄·여름)이 끌려와 캡슐이 생기면 안 된다).
+    # 구품번 시즌은 seasonOrig 에 남겨 카드 배지('24 가을)에만 쓴다. SS 모드는 구품번이 자기 자신과 짝이라 신품번 시즌이 없다
+    # → 시즌 캡슐에서 빼고(season '') 배지만 원래 시즌으로.
+    p['seasonOrig'], p['yearOrig'] = p.get('season'), p.get('year')
+    p['season'], p['year'] = sub.get('season'), sub.get('year')
     for f in ('tagAmt', 'saleAmt'):
         _vals = [x[f] for x in [p, sub] + extra_olds if x.get(f)]
         p[f] = sum(_vals) if _vals else None
@@ -623,6 +628,11 @@ for g, members in groups.items():
         subs.add(e['style'])             # 추가 과거품번은 따로 카드를 만들지 않는다
 
 for s in styles.values():
+    # 신품번 짝이 없는 러닝 카드(SS 모드의 26SS 러닝 전부 · FW 의 짝 없는 구품번)는 시즌 캡슐에서 뺀다 — 구품번 시즌(봄·여름/가을·겨울)이
+    # 해당 시즌 카드에 캡슐로 생기면 안 되므로(사용자 2026-12-14). 원래 시즌은 seasonOrig 로 배지에만 남긴다
+    if s.get('line') == '러닝' and not s.get('altStyle') and 'seasonOrig' not in s:
+        s['seasonOrig'], s['yearOrig'] = s.get('season'), s.get('year')
+        s['season'] = ''
     # 첫 입고 연도 — 러닝 카드에서 작년 날짜('25 5/26)임을 밝히는 데 쓴다
     s['inYear'] = int(s['_in'][:4]) if s.get('_in') and s['_in'][:4].isdigit() else None
     s['outYear'] = int(s['_out'][:4]) if s.get('_out') and s['_out'][:4].isdigit() else None

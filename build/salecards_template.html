@@ -468,7 +468,7 @@ function card(s){
       <span class="code">${s.style}${s.altStyle?` <b>(${s.altStyle})</b>`:''}</span>
       <span class="tags">
         <em class="tag b">${s.gender||'-'}</em>
-        <em class="tag g">${s.runBasis && s.year && s.year!=='20'+SEASON_TAG.slice(0,2) ? "'"+String(s.year).slice(2)+' ' : ''}${s.season||'-'}</em>
+        <em class="tag g" title="${s.seasonOrig && s.seasonOrig!==s.season ? '구품번 시즌 '+(s.yearOrig?String(s.yearOrig).slice(2)+' ':'')+s.seasonOrig+(s.season?' → 신품번 시즌 '+s.season:'') : ''}">${(()=>{ const yy=s.season?s.year:s.yearOrig, ss=s.season||s.seasonOrig; return (s.runBasis && yy && yy!=='20'+SEASON_TAG.slice(0,2) ? "'"+String(yy).slice(2)+' ' : '')+(ss||'-'); })()}</em>
         <em class="tag ${s.oldRun?'old':'g'}">${s.oldRun?'과년차 러닝':s.line}</em>
         ${s.reorder==='O'?`<em class="tag ro">리오더${(s.reN||[]).length>1?'×'+s.reN.length:''}</em>`:''}
       </span>
@@ -535,7 +535,7 @@ function card(s){
       s.fullRun && s.popup ? `<br>러닝 카드 = <b>전체 기준</b> · 기획 = 7/31 시점재고 ${qty(s.popup.stat.base)} + 신규품번 작지 ${qty(s.popup.stat.addPlan)}(리오더 포함) · 입고 = 시점재고 + 신규 입고 ${qty(s.popup.stat.newIn)} · 누계 = 구품번 8/1~ 판매 + 신규품번 판매 ${qty(s.popup.stat.newSales)}${s.colors.some(c=>c.old) ? ' · <span class="oldc">회색 컬러</span>는 26FW 미진행(시점재고만)' : ''}` : ''}${
       !s.fullRun && s.re ? `<br>카드 기획·입고 = <b>최초 + 리오더 전체</b>(작지 ${qty(s.re.stat.plan)} · 리오더 기획 ${qty(s.re.stat.planRe)} · 리오더 입고 ${qty(s.re.stat.inRe)}) · 최초 기획만 보려면 '차수' 보기의 <b>초도</b>` : ''}${
       s.allTime ? `<br><b>전 기간 누계(출시~현재)</b> 기획 ${qty(s.allTime.plan)} · 입고 ${qty(s.allTime.qtyIn)} · 판매 ${qty(s.allTime.sold)}장${s.allTime.tagAmt ? ` · TAG판매금액 ${n0(s.allTime.tagAmt)} · 실판매금액 ${n0(s.allTime.saleAmt)} · 할인율 ${s.allTime.discount==null?'-':pct(s.allTime.discount*100,0)}` : ''}` : ''}${
-      s.oldRun ? `<br><b>과년차 러닝</b> — 러닝아이템 ${SEASON_TAG} 목록 밖의 구품번(${s.year ? String(s.year).slice(2)+' '+(s.season||'') : '이전 시즌'}). ${SEASON_TAG} 시즌 집계에는 들어가지 않고 연간 집계표의 '과년차 러닝 상품' 칸에만 잡힌다` : ''}${s.tagNA?'<br><b>TAG가 미확인</b> — MDP 최종TAG 가 아직 없어 전산(스타일맵) 택가를 그대로 두었다':''}</div>
+      s.oldRun ? `<br><b>과년차 러닝</b> — 러닝아이템 ${SEASON_TAG} 목록 밖의 구품번(${(s.yearOrig||s.year) ? String(s.yearOrig||s.year).slice(2)+' '+(s.seasonOrig||s.season||'') : '이전 시즌'}). ${SEASON_TAG} 시즌 집계에는 들어가지 않고 연간 집계표의 '과년차 러닝 상품' 칸에만 잡힌다` : ''}${s.tagNA?'<br><b>TAG가 미확인</b> — MDP 최종TAG 가 아직 없어 전산(스타일맵) 택가를 그대로 두었다':''}</div>
       ${chBlock(s)}
       <div class="rv" data-k="${s.style}"></div>
     </details>
