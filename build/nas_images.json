@@ -1196,6 +1196,11 @@
    "file": "img_override/GF1LKC517.jpg",
    "kind": "제품컷",
    "note": "2026-12-09 사용자 제공 이미지(보트넥 가디건 나시 세트 아이보리 정면)로 교체 — 26SS 카드가 Supabase 링크(나시 단품컷)를 쓰고 있어 build/img_override 파일 사용"
+  },
+  "GF4UCP016": {
+   "file": "img_override/GF4UCP016.jpg",
+   "kind": "제품컷",
+   "note": "2026-12-14 사용자 제공 실사(GNRL 워싱 로고 볼캡 아이보리)로 교체 — build/img_override 파일 사용"
   }
  }
 }
