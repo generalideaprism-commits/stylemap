@@ -1201,6 +1201,11 @@
    "file": "img_override/GF4UCP016.jpg",
    "kind": "제품컷",
    "note": "2026-12-14 사용자 제공 실사(GNRL 워싱 로고 볼캡 아이보리)로 교체 — build/img_override 파일 사용"
+  },
+  "GF2LKC527": {
+   "src": "WOMEN/26SS/26SS_3차/GF2LKC527/제품컷/제네럴아이디어_40636.jpg",
+   "kind": "제품컷",
+   "note": "2026-12-18 사용자 요청 — 세트 구성(가디건+슬리브리스) LI 정면 프레임 40636"
   }
  }
 }
